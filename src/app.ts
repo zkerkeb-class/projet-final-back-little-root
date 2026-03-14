@@ -1,0 +1,45 @@
+import express from 'express';
+import session from 'express-session';
+import MongoStore from 'connect-mongo';
+
+// Extend the session data interface for TypeScript
+declare module 'express-session' {
+    interface SessionData {
+        userId: string;
+    }
+}
+
+export const setupApp = (mongoURI: string) => {
+    const app = express();
+    
+    app.use(express.json());
+
+    // Session configuration
+    app.use(
+        session({
+            secret: process.env.SESSION_SECRET || 'super-secret-little-root-key',
+            resave: false,
+            saveUninitialized: false,
+            store: MongoStore.create({
+                mongoUrl: mongoURI,
+                collectionName: 'sessions',
+            }),
+            cookie: {
+                maxAge: 1000 * 60 * 60 * 24 * 7, // 1 week
+                secure: process.env.NODE_ENV === 'production',
+                httpOnly: true,
+                sameSite: 'lax',
+            },
+        })
+    );
+
+    app.get('/', (req, res) => {
+        res.json({ message: 'Welcome to the Little Root API!' });
+    });
+
+    app.get('/health', (req, res) => {
+        res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    });
+
+    return app;
+};

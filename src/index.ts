@@ -1,18 +1,12 @@
-import express from 'express';
+import { setupApp } from './app.js';
+import { connectDB } from './config/db.js';
 
-const app = express();
 const port = process.env.PORT || 3000;
+const mongoURI = process.env.MONGODB_URI || 'mongodb://localhost:27017/little-root';
 
-app.use(express.json());
-
-app.get('/', (req, res) => {
-  res.json({ message: 'Welcome to the Little Root API!' });
-});
-
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
+await connectDB(mongoURI);
+const app = setupApp(mongoURI);
 
 app.listen(port, () => {
-  console.log(`[server]: Server is running at http://localhost:${port}`);
+    console.log(`[server]: Server is running at http://localhost:${port}`);
 });
