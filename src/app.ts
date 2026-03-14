@@ -4,6 +4,7 @@ import MongoStore from 'connect-mongo';
 import authRoutes from './routes/auth.js';
 import taskRoutes from './routes/tasks.js';
 import transactionRoutes from './routes/transactions.js';
+import marketRoutes from './routes/market.js';
 
 // Extend the session data interface for TypeScript
 declare module 'express-session' {
@@ -40,6 +41,7 @@ export const setupApp = (mongoURI: string) => {
     app.use('/api/auth', authRoutes);
     app.use('/api/tasks', taskRoutes);
     app.use('/api/transactions', transactionRoutes);
+    app.use('/api/market', marketRoutes);
 
     app.get('/', (req, res) => {
         res.json({ message: 'Welcome to the Little Root API!' });
