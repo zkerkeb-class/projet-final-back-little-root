@@ -6,6 +6,7 @@ import taskRoutes from './routes/tasks.js';
 import transactionRoutes from './routes/transactions.js';
 import marketRoutes from './routes/market.js';
 import { sseHandler } from './services/sseService.js';
+import { trackActivityMiddleware } from './middlewares/activityTracker.js';
 
 // Extend the session data interface for TypeScript
 declare module 'express-session' {
@@ -37,6 +38,8 @@ export const setupApp = (mongoURI: string) => {
             },
         })
     );
+
+    app.use(trackActivityMiddleware);
 
     // Routes
     app.use('/api/auth', authRoutes);
