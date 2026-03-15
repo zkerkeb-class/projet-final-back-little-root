@@ -5,6 +5,7 @@ import authRoutes from './routes/auth.js';
 import taskRoutes from './routes/tasks.js';
 import transactionRoutes from './routes/transactions.js';
 import marketRoutes from './routes/market.js';
+import { sseHandler } from './services/sseService.js';
 
 // Extend the session data interface for TypeScript
 declare module 'express-session' {
@@ -42,6 +43,7 @@ export const setupApp = (mongoURI: string) => {
     app.use('/api/tasks', taskRoutes);
     app.use('/api/transactions', transactionRoutes);
     app.use('/api/market', marketRoutes);
+    app.get('/api/events', sseHandler);
 
     app.get('/', (req, res) => {
         res.json({ message: 'Welcome to the Little Root API!' });
