@@ -1,4 +1,5 @@
 import express from 'express';
+import cors from 'cors';
 import session from 'express-session';
 import MongoStore from 'connect-mongo';
 import authRoutes from './routes/auth.js';
@@ -19,6 +20,11 @@ declare module 'express-session' {
 export const setupApp = (mongoURI: string) => {
     const app = express();
     
+    app.use(cors({
+        origin: 'http://localhost:5173',
+        credentials: true
+    }));
+
     app.use(express.json());
 
     // Session configuration
