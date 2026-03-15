@@ -4,6 +4,7 @@ import MongoStore from 'connect-mongo';
 import authRoutes from './routes/auth.js';
 import taskRoutes from './routes/tasks.js';
 import transactionRoutes from './routes/transactions.js';
+import terrariumRoutes from './routes/terrarium.js';
 import marketRoutes from './routes/market.js';
 import { sseHandler } from './services/sseService.js';
 import { trackActivityMiddleware } from './middlewares/activityTracker.js';
@@ -45,6 +46,7 @@ export const setupApp = (mongoURI: string) => {
     app.use('/api/auth', authRoutes);
     app.use('/api/tasks', taskRoutes);
     app.use('/api/transactions', transactionRoutes);
+    app.use('/api/terrarium', terrariumRoutes);
     app.use('/api/market', marketRoutes);
     app.get('/api/events', sseHandler);
 
