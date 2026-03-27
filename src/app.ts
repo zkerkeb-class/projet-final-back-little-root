@@ -9,6 +9,7 @@ import terrariumRoutes from './routes/terrarium.js';
 import marketRoutes from './routes/market.js';
 import { sseHandler } from './services/sseService.js';
 import { trackActivityMiddleware } from './middlewares/activityTracker.js';
+import { hasUserMiddleware } from './controllers/authController.js';
 
 // Extend the session data interface for TypeScript
 declare module 'express-session' {
@@ -50,6 +51,8 @@ export const setupApp = (mongoURI: string) => {
 
     // Routes
     app.use('/api/auth', authRoutes);
+    
+    app.use(hasUserMiddleware);
     app.use('/api/tasks', taskRoutes);
     app.use('/api/transactions', transactionRoutes);
     app.use('/api/terrarium', terrariumRoutes);

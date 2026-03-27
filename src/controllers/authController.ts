@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
-import User from '../models/User.js';
+import User, { type IUser } from '../models/User.js';
 
 export const register = async (req: Request, res: Response): Promise<void> => {
     try {
@@ -23,8 +23,6 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         const newUser = new User({
             username,
             passwordHash,
-            // User starts with no pet
-            activePetId: null,
         });
 
         await newUser.save();
@@ -32,13 +30,9 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         req.session.userId = newUser._id.toString();
 
         res.status(201).json({
-            message: 'User successfully created and logged in',
-            user: {
-                id: newUser._id,
-                username: newUser.username,
-                sporeBalance: newUser.sporeBalance,
-                activePetId: newUser.activePetId,
-            },
+            id: newUser._id,
+            username: newUser.username,
+            spores: newUser.spores
         });
     } catch (error) {
         console.error('[auth] Register error:', error);
@@ -70,13 +64,9 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         req.session.userId = user._id.toString();
 
         res.status(200).json({
-            message: 'Logged in successfully',
-            user: {
-                id: user._id,
-                username: user.username,
-                sporeBalance: user.sporeBalance,
-                activePetId: user.activePetId,
-            },
+            id: user._id,
+            username: user.username,
+            spores: user.spores
         });
     } catch (error) {
         console.error('[auth] Login error:', error);
@@ -84,19 +74,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     }
 };
 
-export const logout = (req: Request, res: Response): void => {
-    req.session.destroy((err) => {
-        if (err) {
-            console.error('[auth] Logout error:', err);
-            res.status(500).json({ error: 'Could not log out' });
-            return;
-        }
-        res.clearCookie('connect.sid');
-        res.status(200).json({ message: 'Logged out successfully' });
-    });
-};
-
-export const getMe = async (req: Request, res: Response): Promise<void> => {
+export const hasUserMiddleware = async (req: Request, res: Response, next: () => void): Promise<void> => {
     try {
         if (!req.session.userId) {
             res.status(401).json({ error: 'Unauthorized' });
@@ -105,20 +83,41 @@ export const getMe = async (req: Request, res: Response): Promise<void> => {
 
         const user = await User.findById(req.session.userId);
         if (!user) {
-            res.status(404).json({ error: 'User not found' });
+            res.status(401).json({ error: 'Unauthorized' });
             return;
         }
 
+        // Attach user to request object for downstream handlers
+        (req as any).user = user;
+        next();
+    } catch (error) {
+        console.error('[auth] hasUserMiddleware error:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+};
+
+export const logout = (req: Request, res: Response): void => {
+    req.session.destroy((err) => {
+        if (err) {
+            console.error('[auth] Logout error:', err);
+            res.status(500).json({ error: 'Internal server error' });
+            return;
+        }
+        res.clearCookie('connect.sid'); // Clear the session cookie
+        res.status(200).json({ message: 'Logged out successfully' });
+    });
+};
+
+export const getMe = async (req: Request, res: Response): Promise<void> => {
+    try {
+        const user: IUser = (req as any).user;
         res.status(200).json({
-            user: {
-                id: user._id,
-                username: user.username,
-                sporeBalance: user.sporeBalance,
-                activePetId: user.activePetId,
-            },
+            id: user._id,
+            username: user.username,
+            spores: user.spores,
         });
     } catch (error) {
-        console.error('[auth] getMe error:', error);
+        console.error('[auth] GetMe error:', error);
         res.status(500).json({ error: 'Internal server error' });
     }
 };
