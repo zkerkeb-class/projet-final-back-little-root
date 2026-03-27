@@ -1,24 +1,39 @@
-import mongoose, { Schema, type Document } from 'mongoose';
+import mongoose, { Schema, type Document, type ObjectId } from 'mongoose';
 
-export interface IMarketItem extends Document {
+export interface IMarketItemBase extends Document {
     name: string;
     description: string;
-    type: 'pet' | 'upgrade' | 'cosmetic';
-    price: number;
-    prerequisiteId?: mongoose.Types.ObjectId;
-    metadata: Record<string, any>;
-    createdAt: Date;
-    updatedAt: Date;
+    price?: number;
+
+    requires?: ObjectId; // Optional prerequisite item ID (for any upgrades)
+    replaces?: boolean; // If true, this item replaces the prerequisite in the user's inventory (e.g., pet evolution)
 }
+
+export interface IMarketEntity extends IMarketItemBase {
+    type: 'pet' | 'entity';
+    sprite: string;
+}
+
+export interface IMarketElement extends IMarketItemBase {
+    type: 'element';
+    layers: { layer: number, url: string, requires?: ObjectId }[]
+}
+
+
+export type IMarketItem = IMarketEntity | IMarketElement;
 
 const MarketItemSchema: Schema = new Schema(
     {
         name: { type: String, required: true },
         description: { type: String, required: true },
-        type: { type: String, enum: ['pet', 'upgrade', 'cosmetic'], required: true },
-        price: { type: Number, required: true, min: 0 },
-        prerequisiteId: { type: Schema.Types.ObjectId, ref: 'MarketItem', default: null },
-        metadata: { type: Schema.Types.Mixed, default: {} },
+        price: { type: Number, default: undefined },
+        type: { type: String, enum: ['pet', 'entity', 'element'], required: true },
+        sprite: { type: String, default: undefined },
+        layers: [{
+            layer: { type: Number, required: true },
+            url: { type: String, required: true },
+            requires: { type: Schema.Types.ObjectId, refPath: 'type', default: undefined }
+        }]
     },
     { timestamps: true }
 );

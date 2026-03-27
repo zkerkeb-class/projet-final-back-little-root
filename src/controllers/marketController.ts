@@ -1,88 +1,67 @@
 import type { Request, Response } from 'express';
-import MarketItem from '../models/MarketItem.js';
-import User from '../models/User.js';
+import MarketItem, { type IMarketItem } from '../models/MarketItem.js';
+import { type IUser } from '../models/User.js';
 import Transaction from '../models/Transaction.js';
+import { sendEventToUser } from '../services/sseService.js';
 
-export const getMarketItems = async (req: Request, res: Response): Promise<void> => {
-    try {
-        if (!req.session.userId) {
-            res.status(401).json({ error: 'Unauthorized' });
-            return;
-        }
+type MarketState = {
+    owned: IMarketItem[];
+    toBuy: IMarketItem[];
+}
 
-        const items = await MarketItem.find({});
-        res.status(200).json(items);
-    } catch (error) {
-        console.error('[market] getMarketItems error:', error);
-        res.status(500).json({ error: 'Internal server error' });
-    }
-};
+const transformToId = (items: IMarketItem[]) => 
+    items.map(item => ({ ...item.toObject(), id: item._id, _id: undefined }));
+
+export const getMarketState = async (user: IUser): Promise<MarketState> => {
+    console.log(`[market] Fetching market state for user ${user.username}...`);
+    // Fetch owned and filter out those that are not currently active due to replacement rule
+    const owned = (await MarketItem.find({ $or: [{ _id: { $in: user.ownedItems } }, { price: null }] }).sort({ _id: 1}))
+        .filter(item => item.replaces && item.requires ? user.ownedItems.includes(item.requires as any) : true);
+
+    // Fetch toBuy items from DB
+    const ownedIds = owned.map(item => item._id);
+    const toBuy = await MarketItem.find({
+        _id: { $nin: ownedIds },
+        price: { $ne: null },
+        $or: [{ requires: null }, { requires: { $in: ownedIds } }]
+    }).sort({ _id: 1 });
+
+    console.log(`[market] getMarketState for user ${user.username}: ${owned.length} owned, ${toBuy.length} to buy`);
+    return { owned: transformToId(owned), toBuy: transformToId(toBuy) };
+}
 
 export const buyMarketItem = async (req: Request, res: Response): Promise<void> => {
     try {
-        if (!req.session.userId) {
-            res.status(401).json({ error: 'Unauthorized' });
-            return;
-        }
-
+        const user: IUser = (req as any).user;
         const { itemId } = req.params;
 
-        const user = await User.findById(req.session.userId);
-        if (!user) {
-            res.status(404).json({ error: 'User not found' });
-            return;
-        }
-
-        const item = await MarketItem.findById(itemId);
+        const ownedIds = await MarketItem.find({ $or: [{ _id: { $in: user.ownedItems } }, { price: null }] }).distinct('_id');
+        const item = await MarketItem.findOne({
+            $and: [{ _id: itemId }, { _id: { $nin: ownedIds } }],
+            price: { $ne: null, $lte: user.spores },
+            $or: [{ requires: null }, { requires: { $in: ownedIds } }]
+        });
         if (!item) {
             res.status(404).json({ error: 'Item not found' });
             return;
         }
 
-        // Check if user already owns the item
-        if (user.unlockedItems.includes(item._id as any)) {
-            res.status(400).json({ error: 'You already own this item' });
-            return;
-        }
-
-        // Check prerequisite
-        if (item.prerequisiteId && !user.unlockedItems.includes(item.prerequisiteId as any)) {
-            res.status(400).json({ error: 'You do not meet the prerequisite for this item' });
-            return;
-        }
-
-        // Check balance
-        if (user.sporeBalance < item.price) {
-            res.status(400).json({ error: 'Not enough spores' });
-            return;
-        }
-
         // Perform purchase
-        user.sporeBalance -= item.price;
-        user.unlockedItems.push(item._id as any);
-
-        // Auto-equip if it's their first pet
-        if (item.type === 'pet' && !user.activePetId) {
-            user.activePetId = item._id.toString();
-        }
-
+        user.spores -= item.price!;
+        user.ownedItems.push(item._id);
         await user.save();
 
         // Record transaction
-        const newTransaction = new Transaction({
+        await new Transaction({
             userId: user._id,
-            amount: -item.price, // Negative amount for spending
+            amount: -item.price!, // Negative amount for spending
             type: 'market_purchase',
             description: `Purchased market item: ${item.name}`,
-        });
-        await newTransaction.save();
+        }).save();
 
-        res.status(200).json({
-            message: 'Item purchased successfully',
-            sporeBalance: user.sporeBalance,
-            unlockedItems: user.unlockedItems,
-            activePetId: user.activePetId,
-        });
+        const marketState = await getMarketState(user);
+        sendEventToUser(user._id.toString(), 'market_update', marketState);
+        res.status(200);
     } catch (error) {
         console.error('[market] buyMarketItem error:', error);
         res.status(500).json({ error: 'Internal server error' });
