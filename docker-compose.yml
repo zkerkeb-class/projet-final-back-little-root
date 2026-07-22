@@ -1,0 +1,40 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: little-root-api
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - MONGODB_URI=mongodb://mongo:27017/little-root
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:latest
+    container_name: little-root-mongo
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  # Web-based Compass UI
+  compass:
+    image: haohanyang/compass-web:latest
+    container_name: little-root-compass
+    ports:
+      - 8080:8080
+    environment:
+      - CW_MONGO_URI=mongodb://mongo:27017/little-root
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
