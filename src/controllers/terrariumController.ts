@@ -27,7 +27,7 @@ export const getTerrariumState = async (req: Request, res: Response): Promise<vo
         const sporesEarned = Math.floor(minutesElapsed * PASSIVE_SPORES_PER_MINUTE);
 
         if (sporesEarned > 0) {
-            user.sporeBalance += sporesEarned;
+            user.spores += sporesEarned;
             
             // Record the transaction
             const newTransaction = new Transaction({
@@ -49,7 +49,7 @@ export const getTerrariumState = async (req: Request, res: Response): Promise<vo
         const gameCycleRatio = (totalGameTimeMs % NINETY_MINUTES_MS) / NINETY_MINUTES_MS;
 
         res.status(200).json({
-            sporeBalance: user.sporeBalance,
+            sporeBalance: user.spores,
             activePetId: user.activePetId,
             petCustomization: user.petCustomization,
             lastSyncTime: user.lastSyncTime,

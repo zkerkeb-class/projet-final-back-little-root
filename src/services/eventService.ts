@@ -1,5 +1,6 @@
 import { sendEventToUser } from './sseService.js';
 import User from '../models/User.js';
+import Task from '../models/Task.js';
 
 // Store timers for each connected user
 const userTimers: Record<string, NodeJS.Timeout> = {};
@@ -19,14 +20,16 @@ export const startUserEventLoop = (userId: string) => {
         clearInterval(userTimers[userId]);
     }
 
+    console.log(`[events] Starting event loop for user ${userId}`);
     // Tick every 60 seconds (60000ms)
     userTimers[userId] = setInterval(async () => {
+        console.log(`[events] Evaluating events for user ${userId}`);
         try {
             await evaluateRandomEvents(userId);
         } catch (error) {
             console.error(`[events] Error evaluating events for user ${userId}:`, error);
         }
-    }, 60000);
+    }, 30000);
 };
 
 export const stopUserEventLoop = (userId: string) => {
@@ -57,10 +60,24 @@ const evaluateRandomEvents = async (userId: string) => {
 
     if (user.inDreamMode) return; // Do not trigger events while in dream mode
 
-    // 2. Smart Reminders (2h of continuous activity without a pause)
-    if (msSinceLastActivity >= 2 * 60 * 60 * 1000 && !user.currentPauseStartedAt) {
-        // Send a reminder to take a break. We use a 15% probability gate so we don't spam it exactly at 2h00m01s every minute.
-        if (Math.random() < 0.15) {
+    // 2. Smart Reminders (2h without pause or task exceeded estimated time)
+    if (!user.activePauseTaskId) {
+        // Check if active task exceeded estimated time
+        if (user.activeTaskId && user.activeTaskStartedAt) {
+            const task = await Task.findById(user.activeTaskId);
+            if (task && task.rewardType === 'timer' && task.estimatedMinutes && task.estimatedMinutes > 0) {
+                const currentStretchMs = now - user.activeTaskStartedAt.getTime();
+                const totalSpentMs = (task.timeSpentMinutes * 60000) + currentStretchMs;
+                const estimatedMs = task.estimatedMinutes * 60000;
+                
+                if (totalSpentMs > estimatedMs && Math.random() < 0.20) {
+                    sendEventToUser(userId, 'reminder', { type: 'task_time_exceeded', message: 'You have exceeded the estimated time for your task. Consider wrapping up or taking a break.' });
+                }
+            }
+        }
+
+        // 2h continuous activity check
+        if (msSinceLastActivity >= 2 * 60 * 60 * 1000 && Math.random() < 0.15) {
             sendEventToUser(userId, 'reminder', { type: 'take_pause' });
         }
     }

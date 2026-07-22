@@ -50,6 +50,7 @@ export const setupApp = (mongoURI: string) => {
     app.use(trackActivityMiddleware);
 
     // Routes
+    app.get('/', (req, res) => { res.json({ message: 'Welcome to the Little Root API!' }) });
     app.use('/api/auth', authRoutes);
     
     app.use(hasUserMiddleware);
@@ -58,10 +59,6 @@ export const setupApp = (mongoURI: string) => {
     app.use('/api/terrarium', terrariumRoutes);
     app.use('/api/market', marketRoutes);
     app.get('/api/events', sseHandler);
-
-    app.get('/', (req, res) => {
-        res.json({ message: 'Welcome to the Little Root API!' });
-    });
 
     app.get('/health', (req, res) => {
         res.json({ status: 'ok', timestamp: new Date().toISOString() });
